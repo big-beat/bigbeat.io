@@ -139,7 +139,7 @@ let calendarSettings = {
             [new Date(2026, 4, 25),   {"name": "Memorial Day"}],
             [new Date(2026, 5, 19),   {"name": "Juneteenth National Independence Day"}],
             [new Date(2026, 6, 3),    {"name": "Independence Day"}],
-            [new Date(2026, 7, 7),    {"name": "Labor Day"}],
+            [new Date(2026, 8, 7),    {"name": "Labor Day"}],
             [new Date(2026, 9, 12),   {"name": "Indigenous Peoples' Day"}],
             [new Date(2026, 10, 11),  {"name": "Veterans Day"}],
             [new Date(2026, 10, 26),  {"name": "Thanksgiving Day"}],
@@ -207,6 +207,18 @@ let calendarSettings = {
             [new Date(2026, 11, 24),  { "name": "Christmas Eve - EG Company Holiday" }],
             [new Date(2026, 11, 25),  { "name": "Christmas Day" }],
             [new Date(2026, 11, 31),  { "name": "New Year's Eve - EG Company Holiday" }],
+            [new Date(2027, 0, 1),    { "name": "New Year's Day" }],
+            [new Date(2027, 0, 18),   { "name": "Birthday of Martin Luther King, Jr." }],
+            [new Date(2027, 4, 31),   { "name": "Memorial Day" }],
+            [new Date(2027, 5, 18),   { "name": "Juneteenth (observed)" }],
+            [new Date(2027, 6, 5),    { "name": "Independence Day (observed)" }],
+            [new Date(2027, 8, 6),    { "name": "Labor Day" }],
+            [new Date(2027, 10, 11),  { "name": "Veterans Day" }],
+            [new Date(2027, 10, 25),  { "name": "Thanksgiving Day" }],
+            [new Date(2027, 10, 26),  { "name": "Day after Thanksgiving Day" }],
+            [new Date(2027, 11, 23),  { "name": "Christmas Eve (observed)" }],
+            [new Date(2027, 11, 24),  { "name": "Christmas Day (observed)" }],
+            [new Date(2027, 11, 31),  { "name": "New Year’s Day (observed for 2028)" }],
         ].map(([d, v]) => [d.toDateString(), v]))
     }
 }
