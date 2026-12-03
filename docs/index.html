@@ -96,6 +96,14 @@
             }
         }
 
+        #sticky-header {
+            display: flow-root;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--background-color);
+        }
+
         header {
             display: flex;
             margin: .2em;
@@ -149,6 +157,11 @@
             height: 1.5em;
         }
 
+        html {
+            scrollbar-gutter: stable;
+            scroll-padding-top: var(--header-height, 0px);
+        }
+
         #app-container {
             display: flex;
             justify-content: center;
@@ -192,11 +205,100 @@
             margin-left: .5ch;
         }
 
-        .cal-action {
-            float: right;
+        .holiday-toggle {
+            display: inline-flex;
+            align-items: center;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
         }
 
-        .pay-period:not(:first-child) .month {
+        #legend .holiday-toggle .day {
+            margin-left: 2ch;
+        }
+
+        #holiday-list {
+            box-sizing: border-box;
+            width: min(33rem, 92vw);
+            margin: 0 auto 2rem;
+        }
+
+        .holiday-list-heading {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: .5rem 1rem;
+            border-bottom: 2px solid var(--holiday-background-color);
+            padding: .5rem 0 .75rem;
+        }
+
+        .holiday-list-heading h2 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .holiday-list-heading select {
+            font: inherit;
+            margin-left: .4em;
+        }
+
+        .holiday-entries {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            padding-inline-start: .75rem;
+        }
+
+        .holiday-month {
+            margin: .55rem 0 .1rem;
+            font-size: 1rem;
+        }
+
+        .holiday-entries li {
+            display: grid;
+            grid-template-columns: 5em 1fr;
+            align-items: baseline;
+            gap: .65rem;
+            padding: .15rem 0;
+        }
+
+        .holiday-entries time {
+            font-size: .9em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .holiday-entries .holiday-today {
+            border-inline-start: 2px solid var(--today-border-color);
+            padding-inline-start: .4rem;
+            margin-inline-start: calc(-.4rem - 2px);
+            font-weight: bold;
+        }
+
+        .cal-action {
+            float: right;
+            position: relative;
+            z-index: 1;
+        }
+
+        #calendar {
+            padding-top: .5rem;
+        }
+
+        .cal-action a {
+            display: inline-block;
+            cursor: pointer;
+        }
+
+        .cal-action a:hover .icon,
+        .cal-action a:focus-visible .icon {
+            filter: brightness(100%) opacity(100%);
+        }
+
+        .pay-period + .pay-period .month {
             margin-top: 1em;
         }
 
@@ -243,9 +345,48 @@
         }
 
         .month {
-            text-decoration: underline;
+            display: flex;
+            align-items: center;
             margin-bottom: .1em;
             font-size: 150%;
+        }
+
+        .month-name {
+            color: inherit;
+        }
+
+        .month-link {
+            display: inline-flex;
+            margin-inline-start: .4em;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+            opacity: 0;
+            vertical-align: middle;
+        }
+
+        .month-link svg {
+            width: .75em;
+            height: .75em;
+            filter: brightness(80%) opacity(80%);
+        }
+
+        .month-link:hover svg,
+        .month-link:focus-visible svg {
+            filter: brightness(100%) opacity(100%);
+        }
+
+        .month:hover .month-link, .month-link:focus-visible {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .month-link {
+                opacity: .65;
+            }
         }
 
         .stat-name {
@@ -347,6 +488,7 @@
         </symbol>
     </svg>
 
+    <div id="sticky-header">
     <header>
         <span class="left">
             <span aria-hidden="true" class="button" id="theme-toggle">
@@ -380,6 +522,8 @@
             </span>
         </span>
     </header>
+    <div id="legend"></div>
+    </div>
 
     <div id="app-container">
         <div id="app"></div>
@@ -416,7 +560,7 @@ function determineProfile() {
     // otherwise, check if a preference is stored in local storage or fall back to the default
     const newProfile = localStorage.getItem("profile") || defaultProfile;
     const newUrl = redirected ? `/redirected/${newProfile}/` : `/${newProfile}/`;
-    history.replaceState(null, '', newUrl);
+    history.replaceState(null, '', newUrl + window.location.hash);
     localStorage.setItem("profile", newProfile);
     return newProfile;
 }
@@ -916,11 +1060,64 @@ function drawPayPeriod(root, payroll, options={}) {
     if (options.forceDrawMonth || payroll.start.getDate() === 1) {
         const month = addDiv(payPeriod, "month");
         const monthName = payroll.start.toLocaleString("default", {month: "long"});
-        month.innerHTML = `${monthName}`;
+        const year = payroll.start.getFullYear();
+        const monthNumber = String(payroll.start.getMonth() + 1).padStart(2, "0");
+        const monthKey = `${year}-${monthNumber}`;
+        month.id = `month-${monthKey}`;
+        const permalink = document.createElement("a");
+        permalink.className = "month-name";
+        permalink.href = `#month=${monthKey}`;
+        permalink.textContent = monthName;
+        month.appendChild(permalink);
+        const link = document.createElement("button");
+        link.className = "month-link";
+        link.type = "button";
+        link.title = `Copy link to ${monthName} ${year}`;
+        link.setAttribute("aria-label", link.title);
+        link.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.1.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7
+                     M14 11a5 5 0 0 0-7.1-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>
+        </svg><span hidden aria-hidden="true">✓</span>`;
+        let copyFeedbackTimer;
+        link.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(permalink.href);
+                const [icon, confirmation] = link.children;
+                icon.style.display = "none";
+                confirmation.hidden = false;
+                window.clearTimeout(copyFeedbackTimer);
+                copyFeedbackTimer = window.setTimeout(() => {
+                    confirmation.hidden = true;
+                    icon.style.display = "";
+                }, 1000);
+            } catch {
+                window.location.href = permalink.href;
+            }
+        });
+        month.appendChild(link);
+        if (!options.forceDrawMonth) {
+            const topLink = document.createElement("button");
+            topLink.className = "month-link";
+            topLink.type = "button";
+            topLink.title = "Go to top";
+            topLink.setAttribute("aria-label", "Go to top");
+            topLink.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 11l7-7 7 7M12 4v16"/>
+            </svg>`;
+            topLink.addEventListener("click", () => {
+                root.querySelector(".month-name")?.focus({preventScroll: true});
+                window.scrollTo({top: 0, behavior: calendarScrollBehavior()});
+            });
+            month.appendChild(topLink);
+        }
         const today = new Date();
-        if (payroll.start.getFullYear() === today.getFullYear() &&
+        const monthEnd = new Date(year, payroll.start.getMonth() + 1, 0);
+        permalink.classList.toggle("before-today", isBeforeToday(monthEnd));
+        if (year === today.getFullYear() &&
             payroll.start.getMonth() === today.getMonth()) {
-            month.id = "current-month";
+            month.classList.add("current-month");
         }
     }
 
@@ -939,53 +1136,47 @@ function drawPayPeriod(root, payroll, options={}) {
 }
 
 function urlHash() {
-    const hash = window.location.hash.substr(1);  // remove starting '#' character
-
-    return hash.split('&').reduce(function (res, item) {
-        var parts = item.split('=');
-        res[parts[0]] = parts[1];
-        return res;
-    }, {});
+    return Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)));
 }
 
 const calendarStartDate = new Date(holidays.keys().next().value);
 
+function linkedMonthDate(month) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
+    return new Date(`${month}-01T00:00:00`);
+}
+
 function drawCalendar(rootNode) {
     const hash = urlHash();
-    const calAction = document.createElement("div");
+    const linkedMonth = linkedMonthDate(hash.month);
+    const today = new Date();
+    const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const expanded = hash.startDate || (linkedMonth && linkedMonth < currentMonth);
+    const actionContainer = addDiv(rootNode, "cal-action");
+    const calAction = document.createElement("a");
+    actionContainer.appendChild(calAction);
+    calAction.href = expanded ? "#" : `#startDate=${calendarStartDate.toJSON()}`;
+    const actionLabel = expanded ? "Hide history" : "Show history";
+    calAction.title = actionLabel;
+    calAction.setAttribute("aria-label", actionLabel);
+    calAction.setAttribute("aria-expanded", String(Boolean(expanded)));
+    calAction.innerHTML = `<svg class="icon" aria-hidden="true">
+        <use href="#${expanded ? "chevron-down" : "chevron-left"}"></use>
+    </svg>`;
     let startDate;
-    calAction.className = "cal-action";
-    rootNode.appendChild(calAction);
 
-    if (hash.startDate) {
-        startDate = new Date(hash.startDate);
-
-        // draw the arrow down
-        calAction.innerHTML = `<a href="#">
-            <svg class="icon">
-                <title>Hide history</title>
-                <use href="#chevron-down"></use>
-            </svg>
-        </a>`;
+    if (expanded) {
+        startDate = hash.startDate ? new Date(hash.startDate) : calendarStartDate;
+        if (linkedMonth && linkedMonth < startDate) startDate = linkedMonth;
     } else {
-        const today = new Date();
         startDate = today;
-
-        // draw the arrow collapsed
-        calAction.innerHTML = `<a href="#startDate=${calendarStartDate.toJSON()}">
-            <svg class="icon">
-                <title>Show history</title>
-                <use href="#chevron-left"></use>
-            </svg>
-        </a>`;
     }
 
     startDate = startDate >= calendarStartDate ? startDate : calendarStartDate;
     const endYear = Math.max(...Array.from(holidays.keys(), d => new Date(d).getFullYear()));
-    const today = new Date();
     const endDate = new Date(endYear, 11, 31);
     const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    const lastDate = hash.startDate && currentMonthEnd > endDate ? currentMonthEnd : endDate;
+    const lastDate = expanded && currentMonthEnd > endDate ? currentMonthEnd : endDate;
 
     let payroll = new Payroll(startDate);
     drawPayPeriod(rootNode, payroll, {forceDrawMonth: true});
@@ -1002,9 +1193,20 @@ function drawLegend(rootNode) {
     let workDesc = addDiv(rootNode, "description");
     workDesc.innerHTML = "Workday";
 
-    addDiv(rootNode, "day holiday");
-    let holidayDesc = addDiv(rootNode, "description");
-    holidayDesc .innerHTML = "Holiday";
+    const holidayToggle = document.createElement("button");
+    holidayToggle.className = "holiday-toggle";
+    holidayToggle.type = "button";
+    holidayToggle.setAttribute("aria-controls", "holiday-list");
+    holidayToggle.setAttribute("aria-pressed", "false");
+    holidayToggle.title = "Show holiday list";
+    const swatch = document.createElement("span");
+    swatch.className = "day holiday";
+    swatch.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.className = "description";
+    label.textContent = "Holiday";
+    holidayToggle.append(swatch, label);
+    rootNode.appendChild(holidayToggle);
 
     addDiv(rootNode, "day off-friday");
     let offFridayDesc = addDiv(rootNode, "description");
@@ -1013,6 +1215,95 @@ function drawLegend(rootNode) {
     addDiv(rootNode, "day weekend");
     let weekendDesc = addDiv(rootNode, "description");
     weekendDesc.innerHTML = "Weekend";
+    return holidayToggle;
+}
+
+function drawHolidayList(root) {
+    const entries = Array.from(holidays, ([date, holiday]) => ({
+        date: new Date(date),
+        name: holiday.name,
+    })).sort((a, b) => a.date - b.date);
+    const years = [...new Set(entries.map(({date}) => date.getFullYear()))];
+    const currentYear = new Date().getFullYear();
+
+    const heading = addDiv(root, "holiday-list-heading");
+    const title = document.createElement("h2");
+    title.textContent = `${calendarSettings[profile].name} holidays`;
+    heading.appendChild(title);
+
+    const label = document.createElement("label");
+    label.textContent = "Year";
+    const select = document.createElement("select");
+    for (const year of years) select.add(new Option(year, year));
+    const defaultYear = years.includes(currentYear) ? currentYear : years.at(-1);
+    select.value = defaultYear;
+    label.appendChild(select);
+    heading.appendChild(label);
+
+    const months = addDiv(root, "holiday-months");
+    const monthFormatter = new Intl.DateTimeFormat("en-US", {month: "long"});
+    const formatter = new Intl.DateTimeFormat("en-US", {
+        weekday: "short", day: "numeric",
+    });
+
+    function renderYear() {
+        months.replaceChildren();
+        let currentMonth = -1;
+        let list;
+        for (const {date, name} of entries) {
+            const year = date.getFullYear();
+            if (year !== Number(select.value)) continue;
+            const monthIndex = date.getMonth();
+            if (monthIndex !== currentMonth) {
+                currentMonth = monthIndex;
+                const monthHeading = document.createElement("h3");
+                monthHeading.className = "holiday-month";
+                const monthEnd = new Date(year, monthIndex + 1, 0);
+                monthHeading.classList.toggle("before-today", isBeforeToday(monthEnd));
+                monthHeading.textContent = monthFormatter.format(date);
+                list = document.createElement("ul");
+                list.className = "holiday-entries";
+                list.setAttribute("role", "list");
+                months.append(monthHeading, list);
+            }
+            const row = document.createElement("li");
+            row.classList.toggle("before-today", isBeforeToday(date));
+            if (isToday(date)) {
+                row.classList.add("holiday-today");
+                row.setAttribute("aria-current", "date");
+            }
+            const time = document.createElement("time");
+            const month = String(monthIndex + 1).padStart(2, "0");
+            const day = String(date.getDate()).padStart(2, "0");
+            time.dateTime = `${year}-${month}-${day}`;
+            time.textContent = formatter.format(date);
+            const description = document.createElement("span");
+            description.textContent = name;
+            row.append(time, description);
+            list.appendChild(row);
+        }
+    }
+
+    select.addEventListener("change", () => setHolidayYear(select.value));
+    renderYear();
+    return {
+        selectedYear: () => select.value,
+        showYear(year) {
+            select.value = year;
+            if (!select.value) select.value = defaultYear;
+            renderYear();
+        },
+    };
+}
+
+function setHolidayYear(year) {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    if (year) {
+        hash.set("holidayYear", year);
+    } else {
+        hash.delete("holidayYear");
+    }
+    window.location.hash = hash.toString();
 }
 
 // :D
@@ -1056,7 +1347,7 @@ function drawBanner() {
         return;
     }
 
-    const header = document.querySelector("header");
+    const header = document.getElementById("sticky-header");
 
     const banner = document.createElement("div");
     banner.className = "notification-banner";
@@ -1074,26 +1365,58 @@ const app = document.getElementById("app");
 
 drawBanner();
 
-const legend = addDiv(app, "");
-legend.id = "legend";
-drawLegend(legend);
+const legend = document.getElementById("legend");
+const holidayToggle = drawLegend(legend);
 
 const calendar = addDiv(app, "tab");
 calendar.id = "calendar";
 
+const holidayList = addDiv(app, "tab hidden");
+holidayList.id = "holiday-list";
+const holidayView = drawHolidayList(holidayList);
+
+holidayToggle.addEventListener("click", () => {
+    const showHolidays = holidayList.classList.contains("hidden");
+    setHolidayYear(showHolidays ? holidayView.selectedYear() : null);
+});
+
+function updateView(hash) {
+    const showHolidays = Object.hasOwn(hash, "holidayYear");
+    if (showHolidays) holidayView.showYear(hash.holidayYear);
+    showTab(showHolidays ? "holiday-list" : "calendar");
+    holidayToggle.setAttribute("aria-pressed", String(showHolidays));
+    holidayToggle.title = showHolidays ? "Show calendar" : "Show holiday list";
+}
+
 window.addEventListener("hashchange", function (event) {
     const previousHash = new URL(event.oldURL).hash;
-    const wasExpanded = new URLSearchParams(previousHash.slice(1)).has("startDate");
-    calendar.innerHTML = "";
-    drawCalendar(calendar);
-    if (!wasExpanded && urlHash().startDate) {
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document.getElementById("current-month")?.scrollIntoView({
+    const previous = Object.fromEntries(new URLSearchParams(previousHash.slice(1)));
+    const hash = urlHash();
+    if (previous.startDate !== hash.startDate || previous.month !== hash.month) {
+        calendar.replaceChildren();
+        drawCalendar(calendar);
+    }
+    updateView(hash);
+    if (Object.hasOwn(hash, "holidayYear")) return;
+    if (!hash.startDate && !hash.month && (previous.startDate || previous.month)) {
+        window.scrollTo({top: 0, behavior: "instant"});
+    } else if (hash.month) {
+        scrollToLinkedMonth(hash.month);
+    } else if (!previous.startDate && hash.startDate) {
+        document.querySelector(".current-month")?.scrollIntoView({
             block: "start",
-            behavior: reducedMotion ? "instant" : "smooth",
+            behavior: calendarScrollBehavior(),
         });
     }
 });
+
+function calendarScrollBehavior() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+}
+
+function scrollToLinkedMonth(month) {
+    document.getElementById(`month-${month}`)?.scrollIntoView({block: "start"});
+}
 
 // adjust the title
 const title = document.getElementById("page-title");
@@ -1102,7 +1425,19 @@ const otherProfile = profile === "bigbear" ? "epochgeo" : "bigbear";
 title.href = `/${otherProfile}/`;
 title.title = `Click to switch to ${otherProfile} calendar.`;
 
+const pageHeader = document.getElementById("sticky-header");
+function updateHeaderHeight() {
+    document.documentElement.style.setProperty("--header-height", `${pageHeader.offsetHeight}px`);
+}
+updateHeaderHeight();
+new ResizeObserver(updateHeaderHeight).observe(pageHeader);
+
 drawCalendar(calendar);
+const initialHash = urlHash();
+updateView(initialHash);
+if (initialHash.month && !Object.hasOwn(initialHash, "holidayYear")) {
+    scrollToLinkedMonth(initialHash.month);
+}
     </script>
   </body>
 </html>
