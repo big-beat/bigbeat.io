@@ -334,7 +334,7 @@ function holidayName(d) {
 }
 
 function isObservedOffFriday(d) {
-    return (isOffFriday(d) && !isHoliday(d)) || dayBeforeHolidayStreak(d);
+    return !isHoliday(d) && (isOffFriday(d) || dayBeforeHolidayStreak(d));
 }
 
 function dayBeforeHolidayStreak(d) {
