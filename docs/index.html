@@ -917,6 +917,11 @@ function drawPayPeriod(root, payroll, options={}) {
         const month = addDiv(payPeriod, "month");
         const monthName = payroll.start.toLocaleString("default", {month: "long"});
         month.innerHTML = `${monthName}`;
+        const today = new Date();
+        if (payroll.start.getFullYear() === today.getFullYear() &&
+            payroll.start.getMonth() === today.getMonth()) {
+            month.id = "current-month";
+        }
     }
 
     drawSummary(payPeriod, payroll);
@@ -977,12 +982,15 @@ function drawCalendar(rootNode) {
 
     startDate = startDate >= calendarStartDate ? startDate : calendarStartDate;
     const endYear = Math.max(...Array.from(holidays.keys(), d => new Date(d).getFullYear()));
+    const today = new Date();
+    const endDate = new Date(endYear, 11, 31);
+    const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    const lastDate = hash.startDate && currentMonthEnd > endDate ? currentMonthEnd : endDate;
 
     let payroll = new Payroll(startDate);
     drawPayPeriod(rootNode, payroll, {forceDrawMonth: true});
     for (let p of payroll.iterNextPayrolls()) {
-        // we do not have holidays defined past endYear
-        if (p.start.getFullYear() > endYear) {
+        if (p.start > lastDate) {
             break;
         }
         drawPayPeriod(rootNode, p);
@@ -1073,9 +1081,18 @@ drawLegend(legend);
 const calendar = addDiv(app, "tab");
 calendar.id = "calendar";
 
-window.addEventListener("hashchange", function () {
+window.addEventListener("hashchange", function (event) {
+    const previousHash = new URL(event.oldURL).hash;
+    const wasExpanded = new URLSearchParams(previousHash.slice(1)).has("startDate");
     calendar.innerHTML = "";
     drawCalendar(calendar);
+    if (!wasExpanded && urlHash().startDate) {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("current-month")?.scrollIntoView({
+            block: "start",
+            behavior: reducedMotion ? "instant" : "smooth",
+        });
+    }
 });
 
 // adjust the title
